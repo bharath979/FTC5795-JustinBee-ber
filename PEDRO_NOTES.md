@@ -25,6 +25,7 @@ All paths are under `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`
 ```
 teamcode/
 ├── PedroExampleAuto.java        NEW  example Pedro autonomous (next to Auto, RedAuto, ...)
+├── PedroTuner.java              NEW  Driver Hub tuner (no laptop needed)
 ├── OdometryAutoTuner.java       changed (Pinpoint driver switch)
 ├── OdometryTest.java            changed (comment only)
 └── Subsystems/
@@ -69,6 +70,27 @@ Pedro runs alongside them.
   Foresight Tuner before you follow real paths.
 
 ---
+
+## Quick tuning from the Driver Hub: "Pedro Tuner"
+
+`PedroTuner.java` is a TeleOp called **Pedro Tuner** (group "Pedro"). Pick it on the Driver Hub,
+press INIT and then START, choose with the **D-pad**, run with **A**, and stop or go back with **B**.
+
+| Menu item | What it does | What you change |
+|---|---|---|
+| 1. Motor Check | Spins each wheel forward, one at a time, for 2 s | Any wheel going backward: flip its direction in `drivetrainConfig` |
+| 2. Pinpoint Tuner | Drives forward, then left, then **spins in place for 5 s by itself** | Copy the 4 lines it shows into `localizerConfig` |
+| 3. Localization Test | Drive with gamepad 1 and watch X / Y / heading | Nothing. It's a check. |
+| 4. Line Test | Follows 36 in forward and back, over and over | Needs Foresight tuned first |
+| 5. Curve Test | Follows a curve out and back | Needs Foresight tuned first |
+| 6. Hold Test | Holds 0,0. Push the robot and it should come back. | Needs Foresight tuned first |
+
+Order: **1 → 2 → reinstall → 3 → Foresight Tuner on the webpage → reinstall → 4, 5, 6.**
+
+The **Foresight** tuner (speed, braking and gains) is **not** in Pedro Tuner. It only runs from the
+AutoTune webpage below, so you need the laptop on the robot's Wi-Fi for that one step.
+If the robot skids or barely turns during the Pinpoint spin, change `SPIN_POWER` at the top of
+`PedroTuner.java`.
 
 ## How to tune (do this in order)
 
