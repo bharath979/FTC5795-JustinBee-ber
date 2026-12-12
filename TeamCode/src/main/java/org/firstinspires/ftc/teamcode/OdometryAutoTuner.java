@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Subsystems.Odometry;
-import org.firstinspires.ftc.teamcode.Subsystems.PinPointDriver;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -201,7 +201,7 @@ public class OdometryAutoTuner extends LinearOpMode {
         do {
             odometry.update();
         } while (opModeIsActive() && timer.seconds() < 2.0
-                && (timer.seconds() < 0.3 || odometry.getStatus() != PinPointDriver.DeviceStatus.READY));
+                && (timer.seconds() < 0.3 || odometry.getStatus() != GoBildaPinpointDriver.DeviceStatus.READY));
         settle(0.2);
     }
 

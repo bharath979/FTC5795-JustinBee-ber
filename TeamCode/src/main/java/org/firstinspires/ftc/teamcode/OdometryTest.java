@@ -11,8 +11,8 @@ import org.firstinspires.ftc.teamcode.Subsystems.Odometry;
  * goBILDA Pinpoint odometry (2 dead wheels: 1 forward "X" pod + 1 strafe "Y" pod).
  *
  * REQUIREMENTS
- *  1. Add goBILDA's PinPointDriver.java to your TeamCode folder
- *     (github.com/goBILDA-Official/FtcRobotController-Add-Pinpoint).
+ *  1. Nothing to add: the Pinpoint driver is built into the FTC SDK
+ *     (com.qualcomm.hardware.gobilda.GoBildaPinpointDriver).
  *  2. In the Robot Config, add an I2C device on the Control/Expansion Hub:
  *       Type: goBILDA Pinpoint Odometry Computer      Name: "odo"
  *  3. Pinpoint port 'X' = forward-facing pod, port 'Y' = strafe-facing pod.

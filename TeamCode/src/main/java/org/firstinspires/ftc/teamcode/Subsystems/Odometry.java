@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.Subsystems;
 
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -11,6 +12,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit
  * goBILDA Pinpoint odometry (2 dead wheels: 1 forward "X" pod + 1 strafe "Y" pod).
  *
  * Robot Config: I2C device "goBILDA Pinpoint Odometry Computer" named "odo".
+ * Uses the Pinpoint driver built into the FTC SDK (same one Pedro Pathing uses).
  * Pinpoint port 'X' = forward-facing pod, port 'Y' = strafe-facing pod.
  *
  * Field frame: +x is the way the robot faced at INIT, +y is to its left,
@@ -29,22 +31,22 @@ public class Odometry {
     public static final boolean X_POD_REVERSED = false;
     public static final boolean Y_POD_REVERSED = false;
 
-    private final PinPointDriver pinpoint;
+    private final GoBildaPinpointDriver pinpoint;
 
     public Odometry(HardwareMap hardwareMap) {
         this(hardwareMap, "odo");
     }
 
     public Odometry(HardwareMap hardwareMap, String name) {
-        pinpoint = hardwareMap.get(PinPointDriver.class, name);
+        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, name);
 
         pinpoint.setOffsets(X_POD_OFFSET_MM, Y_POD_OFFSET_MM, DistanceUnit.MM);
-        pinpoint.setEncoderResolution(PinPointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         pinpoint.setEncoderDirections(
-                X_POD_REVERSED ? PinPointDriver.EncoderDirection.REVERSED
-                        : PinPointDriver.EncoderDirection.FORWARD,
-                Y_POD_REVERSED ? PinPointDriver.EncoderDirection.REVERSED
-                        : PinPointDriver.EncoderDirection.FORWARD);
+                X_POD_REVERSED ? GoBildaPinpointDriver.EncoderDirection.REVERSED
+                        : GoBildaPinpointDriver.EncoderDirection.FORWARD,
+                Y_POD_REVERSED ? GoBildaPinpointDriver.EncoderDirection.REVERSED
+                        : GoBildaPinpointDriver.EncoderDirection.FORWARD);
 
         // Zeros position and calibrates the IMU -- robot must be STILL (~0.25 s)
         pinpoint.resetPosAndIMU();
@@ -81,5 +83,5 @@ public class Odometry {
     public double getVelHeading() { return pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES); }
 
     public double getFrequency()  { return pinpoint.getFrequency(); }
-    public PinPointDriver.DeviceStatus getStatus() { return pinpoint.getDeviceStatus(); }
+    public GoBildaPinpointDriver.DeviceStatus getStatus() { return pinpoint.getDeviceStatus(); }
 }
