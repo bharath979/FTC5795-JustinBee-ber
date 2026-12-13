@@ -26,7 +26,6 @@ All paths are under `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`
 teamcode/
 ├── PedroExampleAuto.java        NEW  example Pedro autonomous (next to Auto, RedAuto, ...)
 ├── PedroTuner.java              NEW  Driver Hub tuner (no laptop needed)
-├── OdometryAutoTuner.java       changed (Pinpoint driver switch)
 ├── OdometryTest.java            changed (comment only)
 └── Subsystems/
     ├── Constants.java           NEW  all Pedro settings + Constants.create(hardwareMap)
@@ -51,7 +50,7 @@ teamcode/
 - `Subsystems/PinPointDriver.java` was **deleted**. It was a copy of goBILDA's driver that registered the
   same config tag (`goBILDAPinpoint`) as the Pinpoint driver already built into the FTC SDK, so the two
   conflicted over the "odo" device. You can get it back from git history if ever needed.
-- `Subsystems/Odometry.java` and `OdometryAutoTuner.java` now use the SDK's
+- `Subsystems/Odometry.java` now uses the SDK's
   `com.qualcomm.hardware.gobilda.GoBildaPinpointDriver`. It has the same methods, so nothing else changed,
   and Pedro uses the same driver.
 - On the Driver Hub, make sure "odo" is set to type **goBILDA Pinpoint Odometry Computer** (re-select
@@ -64,8 +63,8 @@ Pedro runs alongside them.
 ### Pre-filled values in `Constants.java`
 - **Drivetrain:** `frontLeftMotor`, `backLeftMotor`, `frontRightMotor`, `backRightMotor`, with the left
   side REVERSE and the right side FORWARD. Copied from `Subsystems/Drivetrain.java`.
-- **Pinpoint:** name `odo`, goBILDA 4-bar pods, offsets -3.307 in / -6.614 in (the -84 mm / -168 mm from
-  `Odometry.java`, which that file says were **never measured**).
+- **Pinpoint:** name `odo`, goBILDA 4-bar pods, X pod reversed, offsets 3.033 in / -5.436 in (77.0 mm / -138.1 mm
+  in `Odometry.java`). Measured 12/12/26. If a pod moves, rerun the Pinpoint Tuner and update both files.
 - **Foresight:** ⚠️ **placeholder numbers from Pedro's docs example robot.** Replace them by running the
   Foresight Tuner before you follow real paths.
 
@@ -79,7 +78,7 @@ press INIT and then START, choose with the **D-pad**, run with **A**, and stop o
 | Menu item | What it does | What you change |
 |---|---|---|
 | 1. Motor Check | Spins each wheel forward, one at a time, for 2 s | Any wheel going backward: flip its direction in `drivetrainConfig` |
-| 2. Pinpoint Tuner | Drives forward, then left, then **spins in place for 5 s by itself** | Copy the 4 lines it shows into `localizerConfig` |
+| 2. Pinpoint Tuner | Drives forward, then left, then **spins in place 4 times by itself (left, right, left, right)** | Copy the 4 lines it shows into `localizerConfig` |
 | 3. Localization Test | Drive with gamepad 1 and watch X / Y / heading | Nothing. It's a check. |
 | 4. Line Test | Follows 36 in forward and back, over and over | Needs Foresight tuned first |
 | 5. Curve Test | Follows a curve out and back | Needs Foresight tuned first |

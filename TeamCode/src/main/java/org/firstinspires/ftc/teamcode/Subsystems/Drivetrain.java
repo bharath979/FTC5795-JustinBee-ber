@@ -8,7 +8,6 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Drivetrain {
     DcMotor frontLeftMotor;
-    frontLeftMotor.setMode(DcMotor.RunMode.RUN_USING ENCODER)
     DcMotor backLeftMotor;
     DcMotor frontRightMotor;
     DcMotor backRightMotor;

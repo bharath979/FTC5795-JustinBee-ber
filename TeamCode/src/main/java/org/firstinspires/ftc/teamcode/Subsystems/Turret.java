@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * the shooter is on target.
  */
 public class Turret {
-    private final Servo leftServo;
+    private final Servo leftServo;   // null when only the right servo is used (RightTurret)
     private final Servo rightServo;
 
     // How many turret degrees one full servo range (0 -> 1) covers.
@@ -117,6 +117,13 @@ public class Turret {
         rightServo = hardwareMap.get(Servo.class, rightServoName);
         // No servo command here, so nothing moves during INIT. Call center()
         // after waitForStart() to power the servos and point forward.
+        currentPosition = CENTER_POSITION;
+    }
+
+    /** Right servo only; the left one is never commanded. Used by {@link RightTurret}. */
+    protected Turret(HardwareMap hardwareMap, String rightServoName) {
+        leftServo = null;
+        rightServo = hardwareMap.get(Servo.class, rightServoName);
         currentPosition = CENTER_POSITION;
     }
 
@@ -280,7 +287,9 @@ public class Turret {
         historyTime[historyHead] = System.nanoTime() / 1e9;
         historyPosition[historyHead] = position;
         historyCount = Math.min(historyCount + 1, HISTORY_SIZE);
-        leftServo.setPosition(currentPosition);
+        if (leftServo != null) {
+            leftServo.setPosition(currentPosition);
+        }
 
         // Same turret angle on the right servo, in its own direction and range
         double rightOffset = (currentPosition - CENTER_POSITION) * RIGHT_TRAVEL_SCALE;

@@ -18,11 +18,10 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.teamcode.Subsystems.Constants;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * PEDRO TUNER: run it from the Driver Hub, no laptop needed.
@@ -49,11 +48,19 @@ public class PedroTuner extends LinearOpMode {
     // ---- Settings you can change ----
     private static final double MOTOR_CHECK_POWER = 0.3;
     private static final double MOTOR_CHECK_SECONDS = 2.0;
-    private static final double PUSH_POWER = 0.3;        // Pinpoint direction step
-    private static final double PUSH_SECONDS = 0.7;
-    private static final double SPIN_POWER = 0.4;        // Pinpoint offsets step: lower if wheels slip
-    private static final double SPIN_SECONDS = 5.0;
+    // Pinpoint direction step: starts at PUSH_POWER and, only if the robot hasn't gone
+    // PUSH_INCHES yet, builds up to PUSH_MAX_POWER. Gives up after PUSH_SECONDS.
+    private static final double PUSH_POWER = 0.3;
+    private static final double PUSH_MAX_POWER = 0.5;
+    private static final double PUSH_INCHES = 6.0;
+    private static final double PUSH_SECONDS = 1.5;
+    private static final double SPIN_POWER = 0.3;        // Pinpoint offsets step: lower if wheels slip
+    private static final int SPIN_COUNT = 4;             // alternates left, right, left, right
+    private static final double SPIN_TURNS = 2.0;        // full turns measured in each spin
+    private static final double SPIN_TIMEOUT = 12.0;     // seconds, per spin
     private static final double TEST_DISTANCE = 36.0;    // inches, Line and Curve tests
+
+    private static final String TAG = "PedroTuner";   // results are also saved in the robot log
 
     private static final String[] MENU = {
             "1. Motor Check",
@@ -158,63 +165,47 @@ public class PedroTuner extends LinearOpMode {
         status("PINPOINT 1/3: forward pod", "Robot drives FORWARD a little...");
         Localizer loc = tuningLocalizer(false, false);
         zero(loc);
-        double x = pushAndRead(drive, loc, new DrivePowers(PUSH_POWER, 0, 0), true);
-        if (Double.isNaN(x)) { drive.stop(); return; }
+        Push forward = push(drive, loc, true);
+        if (forward == null) return;
+        if (!pushOk("FORWARD", "X", forward.x, forward.y, forward)) return;
 
         status("PINPOINT 2/3: strafe pod", "Robot drives LEFT a little...");
         loc = tuningLocalizer(false, false);
         zero(loc);
-        double y = pushAndRead(drive, loc, new DrivePowers(0, PUSH_POWER, 0), false);
-        if (Double.isNaN(y)) { drive.stop(); return; }
+        Push left = push(drive, loc, false);
+        if (left == null) return;
+        if (!pushOk("LEFT", "Y", left.y, left.x, left)) return;
 
-        if (Math.abs(x) < 1.0 || Math.abs(y) < 1.0) {
-            drive.stop();
-            showResult("PINPOINT: NOT ENOUGH MOVEMENT",
-                    String.format("Forward read %.1f in, left read %.1f in.", x, y),
-                    "Check pods touch the floor and are in X/Y ports. Run Motor Check first.");
-            return;
-        }
+        double x = forward.x, y = left.y;
         boolean xRev = x < 0;
         boolean yRev = y < 0;
 
-        // Step 3: offsets. Spin in place with 0 offsets: the reported position traces a
-        // circle around the true center of rotation; its center gives the pod offsets.
-        status("PINPOINT 3/3: offsets", "Robot SPINS in place for " + (int) SPIN_SECONDS + " s...");
+        // Step 3: offsets. With 0 offsets set, a pod that isn't at the center rolls while the
+        // robot spins in place. Distance rolled / angle turned = how far off center it is.
+        // Spinning both ways and averaging cancels out most of the robot's wandering.
         loc = tuningLocalizer(xRev, yRev);
         zero(loc);
-        List<double[]> points = new ArrayList<>();
-        double turned = 0, prev = loc.pose().heading();
-        ElapsedTime t = new ElapsedTime();
-        while (opModeIsActive() && t.seconds() < SPIN_SECONDS && !stopPressed()) {
-            drive.drive(new DrivePowers(0, 0, SPIN_POWER), true);
-            loc.update();
-            Pose p = loc.pose();
-            points.add(new double[]{p.x(), p.y()});
-            turned += Angle.normalizeSigned(p.heading() - prev);
-            prev = p.heading();
-            telemetry.addLine("PINPOINT 3/3: spinning...");
-            telemetry.addData("Turned (deg)", "%.0f", Math.toDegrees(turned));
-            telemetry.update();
+        double[][] spins = new double[SPIN_COUNT][];
+        double xOffset = 0, yOffset = 0;
+        for (int i = 0; i < SPIN_COUNT; i++) {
+            spins[i] = spin(drive, loc, i);
+            if (spins[i] == null) return;
+            xOffset += spins[i][0] / SPIN_COUNT;
+            yOffset += spins[i][1] / SPIN_COUNT;
         }
-        drive.stop();
-        if (stopPressed()) return;
-
-        if (Math.abs(turned) < 2 * Math.PI) {
-            showResult("PINPOINT: DIDN'T SPIN A FULL TURN",
-                    String.format("Only turned %.0f deg. Raise SPIN_POWER", Math.toDegrees(turned)),
-                    "in PedroTuner.java and try again.");
-            return;
+        double spread = 0;   // how far the worst spin is from the average
+        for (double[] one : spins) {
+            spread = Math.max(spread, Math.hypot(one[0] - xOffset, one[1] - yOffset));
         }
-        double[] c = fitCircle(points);   // {centerX, centerY, radius, rmsError}
-        if (c[2] > 24 || Double.isNaN(c[2])) {
+        if (Math.hypot(xOffset, yOffset) > 24) {
             showResult("PINPOINT: BAD RESULT", "Offset came out over 24 in.",
                     "Check the pods and run it again.");
             return;
         }
-        double xOffset = -c[1];
-        double yOffset = -c[0];
         String xDir = xRev ? "REVERSED" : "FORWARD";
         String yDir = yRev ? "REVERSED" : "FORWARD";
+        RobotLog.ii(TAG, "RESULT xPodOffset=%.3f yPodOffset=%.3f in xDir=%s yDir=%s spread=%.2f in",
+                xOffset, yOffset, xDir, yDir, spread);
 
         while (opModeIsActive() && !stopPressed()) {
             telemetry.addLine("PINPOINT TUNER DONE");
@@ -230,12 +221,74 @@ public class PedroTuner extends LinearOpMode {
             telemetry.addLine("");
             telemetry.addData("Was", "x %.3f, y %.3f",
                     Constants.localizerConfig.xPodOffset.get(), Constants.localizerConfig.yPodOffset.get());
-            telemetry.addData("Spin quality", "%.2f in (under 0.5 is good)", c[3]);
-            telemetry.addLine("Over 0.5: wheels slipped, lower SPIN_POWER and rerun.");
+            telemetry.addData("Spread between spins", "%.2f in (under 0.5 is good)", spread);
+            telemetry.addLine("Over 0.5: check pods press on the floor, then rerun.");
             telemetry.addLine("");
             telemetry.addLine("Press B to go back.");
             telemetry.update();
         }
+    }
+
+    /** One spin in place. Returns {xPodOffset, yPodOffset} in inches, or null if it was stopped or failed. */
+    private double[] spin(Mecanum drive, Localizer loc, int index) {
+        double power = index % 2 == 0 ? SPIN_POWER : -SPIN_POWER;
+        double turned = 0, forward = 0, left = 0;
+        boolean measuring = false;   // the first half turn is skipped while the robot gets up to speed
+        Pose prev = loc.pose();
+        ElapsedTime t = new ElapsedTime();
+        while (opModeIsActive() && t.seconds() < SPIN_TIMEOUT
+                && Math.abs(turned) < SPIN_TURNS * 2 * Math.PI) {
+            if (stopPressed()) {
+                drive.stop();
+                return null;
+            }
+            drive.drive(new DrivePowers(0, 0, power), true);
+            loc.update();
+            Pose now = loc.pose();
+            double dh = Angle.normalizeSigned(now.heading() - prev.heading());
+            turned += dh;
+            if (measuring) {
+                double[] move = robotMove(now.x() - prev.x(), now.y() - prev.y(), prev.heading() + dh / 2);
+                forward += move[0];
+                left += move[1];
+            } else if (Math.abs(turned) > Math.PI) {
+                measuring = true;
+                turned = 0;
+            }
+            prev = now;
+            telemetry.addLine("PINPOINT 3/3: spin " + (index + 1) + " of " + SPIN_COUNT);
+            telemetry.addData("Turned (deg)", "%.0f", Math.toDegrees(turned));
+            telemetry.addLine("Hold B to stop.");
+            telemetry.update();
+        }
+        drive.stop();
+        if (!opModeIsActive()) return null;
+        if (!measuring || Math.abs(turned) < SPIN_TURNS * 2 * Math.PI) {
+            showResult("PINPOINT: DIDN'T SPIN FAR ENOUGH",
+                    String.format("Spin %d ran out of time. Raise SPIN_POWER", index + 1),
+                    "in PedroTuner.java and try again.");
+            return null;
+        }
+        double[] offsets = podOffsets(forward, left, turned);
+        RobotLog.ii(TAG, "spin %d: xPodOffset=%.3f yPodOffset=%.3f in %.1f s",
+                index + 1, offsets[0], offsets[1], t.seconds());
+
+        // Let the robot stop completely before it spins the other way
+        t.reset();
+        while (opModeIsActive() && t.seconds() < 0.7) loc.update();
+        return offsets;
+    }
+
+    /** Turns a field movement into {forward, left} as seen by a robot facing the given heading. */
+    private static double[] robotMove(double dx, double dy, double heading) {
+        return new double[]{
+                dx * Math.cos(heading) + dy * Math.sin(heading),
+                -dx * Math.sin(heading) + dy * Math.cos(heading)};
+    }
+
+    /** Turning left, a pod on the LEFT rolls backward and a pod in FRONT rolls left. */
+    private static double[] podOffsets(double forward, double left, double turned) {
+        return new double[]{-forward / turned, left / turned};
     }
 
     /** A Pinpoint localizer with 0 offsets and the given directions, for measuring. */
@@ -253,18 +306,78 @@ public class PedroTuner extends LinearOpMode {
         return new PinpointLocalizer(hardwareMap, config);
     }
 
-    /** Drives briefly, coasts to a stop, returns X (forward) or Y (left) in inches. NaN if stopped. */
-    private double pushAndRead(Mecanum drive, Localizer loc, DrivePowers powers, boolean readX) {
+    /** What the Pinpoint saw during one short drive. */
+    private static class Push {
+        double x, y, headingDeg;        // inches, inches, degrees
+        int xTicks, yTicks;             // raw pod counts, before any settings are applied
+        GoBildaPinpointDriver.DeviceStatus status;
+    }
+
+    /** Drives forward (or left) about PUSH_INCHES and coasts to a stop. Null if B was pressed. */
+    private Push push(Mecanum drive, Localizer loc, boolean forward) {
+        // Same device the localizer uses, so this reads the values loc.update() just fetched
+        GoBildaPinpointDriver pinpoint = hardwareMap.get(GoBildaPinpointDriver.class,
+                Constants.localizerConfig.name.get());
+        Pose start = loc.pose();
+        int startX = pinpoint.getEncoderX(), startY = pinpoint.getEncoderY();
+
         ElapsedTime t = new ElapsedTime();
-        while (opModeIsActive() && t.seconds() < PUSH_SECONDS) {
-            if (stopPressed()) return Double.NaN;
-            drive.drive(powers, true);
+        while (opModeIsActive() && t.seconds() < PUSH_SECONDS
+                && Math.hypot(loc.pose().x() - start.x(), loc.pose().y() - start.y()) < PUSH_INCHES) {
+            if (stopPressed()) {
+                drive.stop();
+                return null;
+            }
+            double power = PUSH_POWER + (PUSH_MAX_POWER - PUSH_POWER) * t.seconds() / PUSH_SECONDS;
+            drive.drive(forward ? new DrivePowers(power, 0, 0) : new DrivePowers(0, power, 0), true);
             loc.update();
         }
         drive.stop();
         t.reset();
         while (opModeIsActive() && t.seconds() < 0.6) loc.update();
-        return readX ? loc.pose().x() : loc.pose().y();
+        if (!opModeIsActive()) return null;
+
+        Push p = new Push();
+        p.x = loc.pose().x() - start.x();
+        p.y = loc.pose().y() - start.y();
+        p.headingDeg = Math.toDegrees(Angle.normalizeSigned(loc.pose().heading() - start.heading()));
+        p.xTicks = pinpoint.getEncoderX() - startX;
+        p.yTicks = pinpoint.getEncoderY() - startY;
+        p.status = pinpoint.getDeviceStatus();
+        RobotLog.ii(TAG, "push %s: x=%.2f in y=%.2f in heading=%.1f deg xTicks=%d yTicks=%d status=%s",
+                forward ? "FORWARD" : "LEFT", p.x, p.y, p.headingDeg, p.xTicks, p.yTicks, p.status);
+        return p;
+    }
+
+    /**
+     * True if the pod that should have moved did. Otherwise shows what went wrong.
+     * @param wanted distance on the axis that should have moved; other = the other axis
+     */
+    private boolean pushOk(String direction, String pod, double wanted, double other, Push p) {
+        String advice;
+        if (Math.abs(wanted) >= 1.0 && Math.abs(wanted) > Math.abs(other)) {
+            return true;
+        } else if (Math.abs(other) >= 1.0) {
+            advice = "The OTHER pod moved more. If the robot really went " + direction
+                    + ", swap the X/Y pod cables. If it went another way, run Motor Check.";
+        } else {
+            advice = "If the robot DID move: the " + pod + " pod isn't rolling on the floor."
+                    + " If it DIDN'T: run Motor Check, charge the battery, or raise PUSH_MAX_POWER.";
+        }
+        RobotLog.ii(TAG, "push %s failed: %s", direction, advice);
+        while (opModeIsActive() && !stopPressed()) {
+            telemetry.addLine("PINPOINT: PROBLEM DRIVING " + direction);
+            telemetry.addData("X / Y moved (in)", "%.1f / %.1f", p.x, p.y);
+            telemetry.addData("X / Y pod ticks", "%d / %d", p.xTicks, p.yTicks);
+            telemetry.addData("Turned (deg)", "%.0f", p.headingDeg);
+            telemetry.addData("Pinpoint status", p.status);
+            telemetry.addLine("");
+            telemetry.addLine(advice);
+            telemetry.addLine("");
+            telemetry.addLine("Press B to go back.");
+            telemetry.update();
+        }
+        return false;
     }
 
     /** Sets the pose to 0 and waits (max 0.5 s) until the Pinpoint reports it. Robot must be still. */
@@ -277,30 +390,6 @@ public class PedroTuner extends LinearOpMode {
         } while (opModeIsActive() && t.seconds() < 0.5
                 && (Math.abs(loc.pose().x()) > 0.5 || Math.abs(loc.pose().y()) > 0.5
                 || Math.abs(loc.pose().heading()) > 0.05));
-    }
-
-    /** Least-squares circle fit. Returns {centerX, centerY, radius, rms error}. */
-    private static double[] fitCircle(List<double[]> pts) {
-        int n = pts.size();
-        double mx = 0, my = 0;
-        for (double[] p : pts) { mx += p[0]; my += p[1]; }
-        mx /= n;
-        my /= n;
-        double suu = 0, suv = 0, svv = 0, su = 0, sv = 0;
-        for (double[] p : pts) {
-            double u = p[0] - mx, v = p[1] - my, r = u * u + v * v;
-            suu += u * u; suv += u * v; svv += v * v; su += u * r; sv += v * r;
-        }
-        double det = 2 * (suu * svv - suv * suv);
-        double uc = (su * svv - sv * suv) / det;
-        double vc = (sv * suu - su * suv) / det;
-        double radius = Math.sqrt(uc * uc + vc * vc + (suu + svv) / n);
-        double sum = 0;
-        for (double[] p : pts) {
-            double res = Math.hypot(p[0] - mx - uc, p[1] - my - vc) - radius;
-            sum += res * res;
-        }
-        return new double[]{mx + uc, my + vc, radius, Math.sqrt(sum / n)};
     }
 
     // =====================================================================

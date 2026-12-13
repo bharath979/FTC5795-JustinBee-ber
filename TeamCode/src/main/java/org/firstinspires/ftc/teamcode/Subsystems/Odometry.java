@@ -23,12 +23,12 @@ public class Odometry {
     // Origin = the point on the robot you want (0,0) to be (usually center of rotation).
     // X pod offset: how far LEFT of origin the forward pod sits (left = +, right = -)
     // Y pod offset: how far FORWARD of origin the strafe pod sits (forward = +, back = -)
-    // Not measured yet: run the "Odometry Auto Tuner" on the robot and put its numbers here.
-    public static final double X_POD_OFFSET_MM = -84.0;
-    public static final double Y_POD_OFFSET_MM = -168.0;
+    // From Pedro Tuner on 12/12/26 (3.033 in, -5.436 in). Keep matched with Constants.localizerConfig.
+    public static final double X_POD_OFFSET_MM = 77.0;
+    public static final double Y_POD_OFFSET_MM = -138.1;
 
     // Flip these if a value goes negative when it should be positive
-    public static final boolean X_POD_REVERSED = false;
+    public static final boolean X_POD_REVERSED = true;
     public static final boolean Y_POD_REVERSED = false;
 
     private final GoBildaPinpointDriver pinpoint;

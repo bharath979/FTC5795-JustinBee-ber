@@ -49,17 +49,16 @@ public class Constants {
 
     // 2. LOCALIZER (goBILDA Pinpoint)
     // "odo" is the name your Odometry subsystem already uses in the robot config.
-    // The offsets are the ones in Subsystems/Odometry.java (-84 mm, -168 mm) converted to
-    // inches, but that file says they were never measured. Run the Pinpoint Tuner and
-    // paste its result here.
+    // Measured with Pedro Tuner on 12/12/26 (4 spins, 0.30 in spread).
+    // If a pod is moved, rerun the Pinpoint Tuner. Keep Subsystems/Odometry.java matched.
     //   xPodOffset: how far LEFT of the robot's center the forward (X) pod is (right = negative)
     //   yPodOffset: how far FORWARD of the center the strafe (Y) pod is (back = negative)
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("odo");
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(-3.307);   // -84 mm
-        c.yPodOffset.set(-6.614);   // -168 mm
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.xPodOffset.set(3.033);
+        c.yPodOffset.set(-5.436);
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
     });
 
