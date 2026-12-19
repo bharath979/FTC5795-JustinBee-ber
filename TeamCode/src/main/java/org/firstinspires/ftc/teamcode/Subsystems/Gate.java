@@ -18,7 +18,7 @@ public class Gate {
         gateServo = hardwareMap.servo.get("gateServo");
     }
 
-    /** Moves the gate servo to the position for the given state. */
+
     public void setState(States newState){
         state = newState;
         if (state == States.OPEN) {
@@ -36,7 +36,7 @@ public class Gate {
         setState(States.CLOSED);
     }
 
-    /** Flips the gate: open if it was closed, closed if it was open. */
+    
     public void toggle(){
         if (state == States.OPEN) {
             close();
